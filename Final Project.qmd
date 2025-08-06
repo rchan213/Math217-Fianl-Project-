@@ -1,0 +1,176 @@
+---
+title: "Final Project"
+author: "Rachel Chan"
+format: docx
+editor: visual
+---
+
+# Introduction
+
+*This study was aimed to determine if interruptions in breathing during sleep, caused by OSA which is obstructive sleep apnea, could lead to lower average blood pressure during surgery.*
+
+*Increased sympathetic activity is believed to be the main reason for ongoing platelet activation in patients with obstructive sleep apnea (OSA). Frequent interruptions during sleep coincide with repetitive increases in sympathetic neural activity and the release of vasoconstrictive hormones, which directly activate platelets. The effectiveness of CPAP therapy in reducing platelet activation supports this connection.*
+
+*Inflammation and pro-atherogenic cytokines, found at higher levels in OSA patients, can directly and indirectly activate platelets. Obesity, closely linked with airway collapse and inflammation, was previously thought to be the main factor for increased platelet activation in OSA patients. However, recent studies suggest that the level of oxygen deprivation in the blood, rather than obesity, correlates with platelet hyperactivity. CPAP therapy reduces platelet activity, indicating a direct link between oxygen deprivation and platelet activity.*
+
+*Hypoxia itself damages the lining of blood vessels, leading to endothelial dysfunction. Oxygen deprivation triggers a pathway in endothelial cells that results in cell death. Damaged endothelium activates circulating platelets. So, both OSA and obesity are independent but usually coexisting risk factors for ongoing platelet activity.*
+
+*This study was a retrospective cohort study, meaning that the data collected were from records that occurred in the past. Due to the collecting of data from records there is a possibility that there was points of data that was not added to the data set as it was mentioned that it was cleaned and has missing data points.*
+
+*Will the type of surgeries affect the the MAP (mean arterial pressure) during the surgery?*
+
+# Load library
+
+```{r}
+library(tidyverse)
+library(openintro)
+library(ggfortify)
+library(broom)
+```
+
+# Load data
+
+```{r}
+library(readxl)
+hypoxia <- read_excel("C:/Users/rache/OneDrive/Desktop/math217/hypoxia.xlsx")
+View(hypoxia)
+hypoxia <- as.data.frame(hypoxia)
+```
+
+# Mutating for surg type
+
+```{r}
+new_surg <- hypoxia|> 
+  mutate(surg=as.factor(hypoxia$'Type Surg'))|>
+  mutate(surg_type=recode(surg,"1"="gastroenterostomy","2"="gastric restrictive procedure","3"="gastroplasty", "4"="removal of gastric device"))
+head(new_surg)
+```
+
+# Mean and median of BMI
+
+```{r}
+BMI<- new_surg$BMI
+mean(BMI)
+median(BMI)
+sd(BMI)
+IQR(BMI)
+
+```
+
+# Box plot of BMI
+
+```{r}
+boxplot(BMI, col = "lightblue", horizontal = TRUE)
+```
+
+*This box plot is closer to being a right skew with a few outlines.*
+
+# Histogram of Minimum nocturnal Sao2
+
+```{r}
+Sao2<- new_surg$`Min Sao2`
+hist(Sao2, col = "lightblue")
+```
+
+*This histogram is skewed left*
+
+# Scatterplot of TWA MAP and duration of surgery
+
+```{r}
+ggplot(new_surg, aes(x=new_surg$`Duration of Surg`, y=new_surg$`TWA MAP`))+
+geom_point() +
+geom_smooth(method = "lm") +
+theme_bw()+
+labs(x="Duration of Surgery",
+y="TWA of MAP During Surgery",
+title = "Comparing duration of surgery and TWA of MAP",)
+```
+
+*Duration of the surgery is in hours.TWA MAP is time-weighted average and mean arterial pressure*
+
+## Linear Model TWA MAP and duration of surgery
+
+```{r}
+fit <- lm(data = new_surg, new_surg$`TWA MAP` ~ new_surg$`Duration of Surg`)
+summary(fit)
+```
+
+*The equation for the model is TWA_MAP= 85.243+ 0.873(Duration of Surgery)*
+
+*The adjusted R\^2 is 0.004592 meaning that 0.46% of the variation in the observation may be explained by the model.*
+
+# Scatterplot with type of surgery
+
+```{r}
+ggplot(new_surg, aes(x=new_surg$`TWA MAP`, y=BMI, color = new_surg$surg_type))+
+geom_point(aes(color = new_surg$surg_type),alpha = 0.5) +
+geom_smooth(method = "lm", se = FALSE) +
+theme_bw()+
+labs(x="TWA MAP ",
+y="BMI",
+title = "Scatterplot with Type of surgery ")
+
+```
+
+## Linear Model with type of surgery
+
+```{r}
+mod <- lm(BMI ~ new_surg$`TWA MAP` + factor(surg_type), data = new_surg)
+summary(mod)
+```
+
+*BMI=49.915-0.0283(TWA MAP)-3.617(gastric restrictive procedure)+0.6977(gastroplasty)+0.0198(removal of gastric device)*
+
+*The adjusted R^2 is 0.0198 meaning that 1.98% of the variation observed may be explained by this model.*
+
+# Logistic regression
+
+```{r}
+fit2<- glm (data = hypoxia, hypoxia$Diabetes ~ BMI + hypoxia$Hyper, family = binomial() )
+summary (fit2)
+```
+
+## side by side boxplot of TWA MAP and surgery type
+
+```{r}
+ggplot(new_surg, aes(origin,hypoxia$`TWA MAP`, fill = surg_type)) +
+         geom_boxplot()
+```
+
+*The normal MAP range is between 70 mmHG-100 mmHG. If the MAP drops below there won't be enough pressure to vital organs and if it above the patient may experience high artery pressure.* 
+
+## Distributions
+
+```{r}
+summarytable <- new_surg |>
+  group_by(surg_type) |>
+  summarise(mean_TWA_MAP = mean(hypoxia$`TWA MAP`), sd_TWA_MAP  = sd(hypoxia$`TWA MAP`), median_TWA_MAP  = median(hypoxia$`TWA MAP`), count = n())
+summarytable
+```
+
+*The distribution on the box plot shows that the data is normally distributed.This means that we will need to do an anova test.*
+
+## Anova
+
+```{r}
+aov_Hypoxia <- aov(new_surg$`TWA MAP` ~ new_surg$surg_type, data = new_surg)
+tidy(aov_Hypoxia)
+```
+
+*With the p-value being large this means that we fail to reject the null. Meaning that there is a relationship between the types of surgery and the time-weighted average of mean arterial pressure.*
+
+## Chi squaured
+
+```{r}
+chisq.test(hypoxia$`TWA MAP`,new_surg$surg_type)
+```
+
+*Given the chi-squared test the given p-value is 0.249. With our p-value is over.The p-value greater than 0.05 means that deviation from the null hypothesis is not statistically meaningful, We fail to reject the null with this P-value.*
+
+
+
+
+*Gabryelska, A., Łukasik, Z. M., Makowska, J. S., & Białasiewicz, P. (2018). Obstructive Sleep Apnea: From Intermittent Hypoxia to Cardiovascular Complications via Blood Platelets. Frontiers in neurology, 9, 635. https://doi.org/10.3389/fneur.2018.00635*
+
+*Turan, A., You, J., Egan, C., Fu, A., Gazmuri, I., Khanna, A., Eshraghi, Y., Ghosh, R., Bose, S., Qavi, S., Arora, L., Sessler, D. I., & Doufas, A. G. (2015). Relationship between chronic intermittent hypoxia and intraoperative mean arterial pressure in obstructive sleep apnea patients having laparoscopic bariatric surgery. Anesthesiology (Philadelphia), 122(1), 64–71. https://doi.org/10.1097/ALN.0000000000000457*
+
